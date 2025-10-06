@@ -1,0 +1,127 @@
+@startuml
+title POST /auth/registration — полная последовательность (UI → Spring → DB)
+
+skinparam ParticipantBackgroundColor #LightBlue
+skinparam ActorBackgroundColor #White
+skinparam ControlBackgroundColor #LightGreen
+skinparam DatabaseBackgroundColor #White
+
+actor "Browser / Client (UI)" as Client #White
+control "DispatcherServlet\n(Spring MVC)" as Dispatcher #LightGreen
+participant "JWTFilter" as JWTFilter #LightBlue
+participant "AuthController" as Controller #LightBlue
+participant "ModelMapper" as Mapper #Orange
+participant "PersonValidator" as Validator #LightBlue
+participant "PeopleService" as PeopleService #LightBlue
+participant "PeopleRepository" as Repository #LightBlue
+control "JpaRepository" as JPA #LightGreen
+participant "RegistrationService" as RegService #LightBlue
+control "PasswordEncoder" as PasswordEncoder #LightGreen
+participant "JWTUtil" as JWTUtil #LightBlue
+database "Database (PostgreSQL/MySQL)" as DB #White
+
+== 1. Инициализация запроса ==
+
+Client -> Dispatcher: POST /auth/registration\n{username, password, yearOfBirth}
+activate Dispatcher
+
+Dispatcher -> JWTFilter: doFilterInternal(request, response)
+activate JWTFilter
+note right of JWTFilter: Пропускает запрос без JWT проверки\n(публичный эндпоинт)
+JWTFilter --> Dispatcher: filterChain.doFilter()
+deactivate JWTFilter
+
+== 2. Обработка в контроллере ==
+
+Dispatcher -> Controller: performRegistration(personDTO, bindingResult)
+activate Controller
+
+Controller -> Mapper: map(personDTO → Person)
+activate Mapper
+Mapper --> Controller: Person entity
+deactivate Mapper
+
+== 3. Валидация данных ==
+
+Controller -> Validator: validate(person, bindingResult)
+activate Validator
+
+Validator -> PeopleService: findByUsername(username)
+activate PeopleService
+
+PeopleService -> Repository: findByUsername(username)
+activate Repository
+
+Repository -> JPA: findByUsername(username)
+activate JPA
+JPA -> DB: SQL SELECT query
+activate DB
+DB --> JPA: результат (пользователь не найден)
+deactivate DB
+JPA --> Repository: Optional.empty()
+deactivate JPA
+
+Repository --> PeopleService: Optional.empty()
+deactivate Repository
+
+PeopleService --> Validator: Optional.empty()
+deactivate PeopleService
+
+Validator --> Controller: bindingResult (OK)
+deactivate Validator
+
+== 4. Бизнес-логика регистрации ==
+
+Controller -> RegService: register(person)
+activate RegService
+
+RegService -> PasswordEncoder: encode(password)
+activate PasswordEncoder
+PasswordEncoder --> RegService: encodedPassword
+deactivate PasswordEncoder
+
+RegService -> RegService: person.setRole("ROLE_USER")
+
+== 5. Работа с базой данных ==
+
+RegService -> Repository: save(person)
+activate Repository
+
+Repository -> JPA: save(person)
+activate JPA
+JPA -> DB: SQL INSERT query
+activate DB
+DB --> JPA: persisted Person
+deactivate DB
+JPA --> Repository: persisted Person
+deactivate JPA
+
+Repository --> RegService: persisted Person
+deactivate Repository
+
+RegService --> Controller: void
+deactivate RegService
+
+== 6. Формирование ответа ==
+
+Controller -> JWTUtil: generateToken(username)
+activate JWTUtil
+JWTUtil --> Controller: JWT token
+deactivate JWTUtil
+
+Controller --> Dispatcher: Map.of("jwt-token", token)
+deactivate Controller
+
+Dispatcher -> Client: HTTP 200 OK\n{ "jwt-token": "eyJhbGciOiJIUzI1NiIs..." }
+deactivate Dispatcher
+
+== Легенда ==
+
+legend right
+  |<#LightBlue> **Мои классы** | |
+  |<#LightGreen> **Классы Spring** | |
+  |<#Orange> **Сторонние библиотеки** | |
+  | **Внешние системы** | |
+end legend
+
+@enduml

@@ -1,0 +1,29 @@
+<!--Страница для изменения человека /people/{id}/edit-->
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Редактирование человека</title>
+ </head>
+
+ <body>
+ <form th:object="${person}"
+       th:action="@{/people/{id}(id = ${person.id})}"
+       th:method="PATCH">
+
+  <label for="name">Введите ФИО: </label>
+  <input type="text" th:field="*{name}" id="name"/>
+ <div style="color:red" th:if="${#fields.hasErrors('name')}" th:errors="*{name}">VALUE ERROR</div>
+  <br/>
+
+  <label for="year">Введите год рождения: </label>
+  <input type="text" th:field="*{yearOfBirth}" id="year"/>
+  <div style="color:red" th:if="${#fields.hasErrors('yearOfBirth')}" th:errors="*{yearOfBirth}">VALUE ERROR</div>
+  <br/>
+
+  <input type="submit" value="Редактировать!">
+ </form>
+ </body>
+
+</html>

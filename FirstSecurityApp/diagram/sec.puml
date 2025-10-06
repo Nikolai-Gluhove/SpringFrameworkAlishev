@@ -1,0 +1,55 @@
+@startuml LoginFlow
+skinparam sequenceArrowThickness 1.2
+
+actor "Browser\n(пользователь)" as Browser #LightGrey
+participant "UsernamePasswordAuthenticationFilter\n(intercepts /process_login)" as UPFilter #LightGreen
+participant "AuthenticationManager\n(AuthenticationConfiguration)" as AuthManager #LightGreen
+participant "DaoAuthenticationProvider\n(checks credentials)" as DaoAuthProvider #LightGreen
+participant "PersonDetailsService\n(implements UserDetailsService)" as PersonDetailsService #SkyBlue
+participant "PeopleRepository\n(JPA repository)" as PeopleRepository #SkyBlue
+participant "PersonDetails (UserDetails)\n(getUsername(), getPassword(), authorities)" as PersonDetails #SkyBlue
+participant "PasswordEncoder\n(bean from SecurityConfig)\n(NoOp in current config)" as PasswordEncoder #LightGreen
+database "Database\n(table person)" as DB #LightGrey
+
+legend left
+|= Цветовая легенда |= Описание |
+|#SkyBlue| Ваши кастомные классы (контроллеры, сервисы, репозитории) |
+|#LightGreen| Spring / framework beans (фильтры, провайдеры, энкодер) |
+|#LightGrey| Внешние системы / данные (браузер, БД, сущности) |
+endlegend
+
+== Запрос логина ==
+Browser -> UPFilter : POST /process_login\n(username, rawPassword)
+note right: formLogin().loginProcessingUrl("/process_login")
+
+UPFilter -> AuthManager : authenticate(UsernamePasswordAuthenticationToken(username, rawPassword))
+AuthManager -> DaoAuthProvider : authenticate(token)
+
+' DaoAuthenticationProvider: load user, compare passwords
+DaoAuthProvider -> PersonDetailsService : loadUserByUsername(username)
+PersonDetailsService -> PeopleRepository : findByUsername(username)
+PeopleRepository -> DB : SELECT ... WHERE username=?
+DB --> PeopleRepository : Person row (id, username, passwordStored, ...)
+PeopleRepository --> PersonDetailsService : Person entity
+PersonDetailsService --> DaoAuthProvider : UserDetails (PersonDetails)\ngetUsername(), getPassword() --> storedPassword
+
+note right of DaoAuthProvider
+ DaoAuthenticationProvider теперь имеет:
+  - rawPassword (from token)
+  - storedPassword (from UserDetails)
+  - PasswordEncoder bean
+end note
+
+DaoAuthProvider -> PasswordEncoder : matches(rawPassword, storedPassword)
+PasswordEncoder --> DaoAuthProvider : boolean (matches?)
+alt matches == true
+    DaoAuthProvider -> AuthManager : return AuthenticatedAuthenticationToken (principal=UserDetails, authorities)
+    AuthManager --> UPFilter : authenticated Authentication
+    UPFilter -> Browser : redirect /hello (defaultSuccessUrl)
+    note right: SecurityContext updated (Authenticated Principal set)
+else matches == false
+    DaoAuthProvider -> AuthManager : BadCredentialsException
+    AuthManager --> UPFilter : authentication failure
+    UPFilter -> Browser : redirect /auth/login?error
+end
+@enduml

@@ -1,0 +1,64 @@
+@startuml
+class alishev.springcourse.dao.PersonDAO {
+- {static} int PEOPLE_COUNT
+- {static} String URL
+- {static} String USERNAME
+- {static} String PASSWORD
+- {static} Connection connection
++ List<Person> index()
++ Person show(int)
++ void save(Person)
++ void update(int,Person)
++ void delete(int)
+}
+
+
+class alishev.springcourse.models.Person {
+- int id
+- String name
+- int age
+- String email
++ int getId()
++ void setId(int)
++ String getName()
++ void setName(String)
++ int getAge()
++ void setAge(int)
++ String getEmail()
++ void setEmail(String)
+}
+
+
+class alishev.springcourse.config.MySoringMvcDispatcherServletIntitializer {
+# Class<?>[] getRootConfigClasses()
+# Class<?>[] getServletConfigClasses()
+# String[] getServletMappings()
++ void onStartup(ServletContext)
+- void registerHiddenFieldFilter(ServletContext)
+}
+
+class alishev.springcourse.config.SpringConfig {
+- ApplicationContext applicationContext
++ SpringResourceTemplateResolver templateResolver()
++ SpringTemplateEngine templateEngine()
++ void configureViewResolvers(ViewResolverRegistry)
+}
+
+
+class alishev.springcourse.controllers.PeopleController {
+- PersonDAO personDAO
++ String index(Model)
++ String show(int,Model)
++ String newPerson(Person)
++ String create(Person,BindingResult)
++ String edit(Model,int)
++ String update(Person,BindingResult,int)
++ String delete(int)
+}
+
+
+
+
+org.springframework.web.servlet.support.AbstractAnnotationConfigDispatcherServletInitializer <|-- alishev.springcourse.config.MySoringMvcDispatcherServletIntitializer
+org.springframework.web.servlet.config.annotation.WebMvcConfigurer <|.. alishev.springcourse.config.SpringConfig
+@enduml

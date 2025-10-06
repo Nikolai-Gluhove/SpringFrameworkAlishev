@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"
+      xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      xmlns:th="http://www.thymeleaf.org">
+
+ <head>
+  <meta charset="UTF-8">
+  <title>Поиск книг</title>
+ </head>
+
+ <body>
+  <form th:method="GET"
+        th:action="@{/books/search}">
+
+   <label for="search">Введите поисковый запрос: </label>
+   <input id="search"
+          type="text"
+          name="name"
+          th:value="${name}">
+   <br>
+   <input type="submit" value="Искать!">
+  </form>
+  <br/>
+
+   <div th:if="${bookList != null and not bookList.empty}"
+           th:each="book : ${bookList}">
+    <span th:text="|${book.title}, ${book.author}, ${book.yearOfWriting}|"/>
+    <span th:if = "${book.owner != null}">
+     <p th:text="|Книга сейчас у: ${book.owner.name}|"/>
+     <br/>
+    </span>
+    <span th:if = "${book.owner == null}">
+     <p th:text="|Книга свободна|"/>
+     <br/>
+    </span>
+    <hr align="left" width="33%"/>
+   </div>
+  <div th:if = "${bookList != null and bookList.empty}">
+    <p>Книг не найдено</p>
+  </div>
+ </body>
+
+</html>

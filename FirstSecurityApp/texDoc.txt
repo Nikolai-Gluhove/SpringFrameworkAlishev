@@ -1,0 +1,2 @@
+@EnableGlobalMethodSecurity(prePostEnabled = true)
+    @PreAuthorize("hasRole('ROLE_ADMIN')")

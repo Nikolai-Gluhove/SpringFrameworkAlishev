@@ -1,0 +1,107 @@
+@startuml
+class ru.alishev.springcourse.models.Person {
+- int id
+- String name
+- int age
++ <<Create>> Person()
++ <<Create>> Person(String,int)
++ int getId()
++ void setId(int)
++ String getName()
++ void setName(String)
++ int getAge()
++ void setAge(int)
+}
+
+
+class ru.alishev.springcourse.controllers.PeopleController {
+- PersonDAO personDAO
++ <<Create>> PeopleController(PersonDAO)
++ String index(Model)
++ String show(int,Model)
++ String newPerson(Person)
++ String create(Person,BindingResult)
++ String edit(Model,int)
++ String update(Person,BindingResult,int)
++ String delete(int)
+}
+note top of ru.alishev.springcourse.controllers.PeopleController
+
+ * @author Neil Alishev
+ 
+end note
+
+
+
+class ru.alishev.springcourse.config.SpringConfig {
+- ApplicationContext applicationContext
+- Environment env
++ <<Create>> SpringConfig(ApplicationContext,Environment)
++ SpringResourceTemplateResolver templateResolver()
++ SpringTemplateEngine templateEngine()
++ void configureViewResolvers(ViewResolverRegistry)
++ DataSource dataSource()
+- Properties hibernateProperty()
++ LocalSessionFactoryBean sessionFactory()
++ PlatformTransactionManager hibernateTransactionManager()
+}
+note top of ru.alishev.springcourse.config.SpringConfig
+
+ * @author Neil Alishev
+ 
+end note
+
+
+
+class ru.alishev.springcourse.config.MySpringMvcDispatcherSerlvetIntitializer {
+# Class<?>[] getRootConfigClasses()
+# Class<?>[] getServletConfigClasses()
+# String[] getServletMappings()
++ void onStartup(ServletContext)
+- void registerHiddenFieldFilter(ServletContext)
+- void registerCharacterEncodingFilter(ServletContext)
+}
+note top of ru.alishev.springcourse.config.MySpringMvcDispatcherSerlvetIntitializer
+
+ * @author Neil Alishev
+ 
+end note
+
+
+class ru.alishev.springcourse.dao.PersonDAO {
+- SessionFactory sessionFactory
++ <<Create>> PersonDAO(SessionFactory)
++ List<Person> index()
++ Person show(int)
++ void save(Person)
++ void update(int,Person)
++ void delete(int)
+}
+note top of ru.alishev.springcourse.dao.PersonDAO
+
+ * @author Neil Alishev
+ 
+end note
+
+
+note left of ru.alishev.springcourse.dao.PersonDAO::index()
+перечень всех людей
+end note
+note right of ru.alishev.springcourse.dao.PersonDAO::show(int)
+показать одного человека
+end note
+note left of ru.alishev.springcourse.dao.PersonDAO::save(Person)
+сохранить нового человека
+end note
+note right of ru.alishev.springcourse.dao.PersonDAO::update(int,Person)
+обновить человека
+end note
+note left of ru.alishev.springcourse.dao.PersonDAO::delete(int)
+удалить человека
+end note
+
+
+
+org.springframework.web.servlet.config.annotation.WebMvcConfigurer <|.. ru.alishev.springcourse.config.SpringConfig
+org.springframework.web.servlet.support.AbstractAnnotationConfigDispatcherServletInitializer <|-- ru.alishev.springcourse.config.MySpringMvcDispatcherSerlvetIntitializer
+@enduml

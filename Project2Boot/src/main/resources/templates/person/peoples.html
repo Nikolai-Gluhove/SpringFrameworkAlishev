@@ -1,0 +1,20 @@
+<!--Страница со списком всех людей /people-->
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+ <head>
+  <meta charset="UTF-8">
+  <title>Список всех людей</title>
+ </head>
+ <body>
+  <div th:each="person : ${people}">
+   <a th:text="${person.name + ', ' + person.yearOfBirth}" th:href="@{/people/{id}(id=${person.id})}">USER</a>
+  </div>
+
+  <br/>
+  <hr align="left" width="33%"/>
+  <form th:method="GET"
+        th:action="@{/people/new}">
+   <input type="submit" value="Добавить человека">
+  </form>
+ </body>
+</html>

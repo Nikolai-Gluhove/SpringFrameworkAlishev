@@ -1,0 +1,147 @@
+@startuml
+class re.glukhov.springcourse.FirstSecurityApp.FirstSecurityAppApplication {
++ {static} void main(String[])
+}
+
+class re.glukhov.springcourse.FirstSecurityApp.services.RegistrationService {
+- PeopleRepository peopleRepository
+- PasswordEncoder passwordEncoder
++ <<Create>> RegistrationService(PeopleRepository,PasswordEncoder)
++ void register(Person)
+}
+
+
+class re.glukhov.springcourse.FirstSecurityApp.config.SecurityConfig {
+- PersonDetailsService personDetailsService
++ <<Create>> SecurityConfig(PersonDetailsService)
++ SecurityFilterChain securityFilterChain(HttpSecurity)
++ AuthenticationProvider authenticationProvider()
++ AuthenticationManager authenticationManager(AuthenticationConfiguration)
++ PasswordEncoder passwordEncoder()
+}
+
+note left of re.glukhov.springcourse.FirstSecurityApp.config.SecurityConfig::securityFilterChain(HttpSecurity)
+ 🔐 Основная настройка фильтров безопасности
+end note
+note right of re.glukhov.springcourse.FirstSecurityApp.config.SecurityConfig::authenticationProvider()
+ 🔐 Провайдер аутентификации (главный бин, который знает, как загружать пользователя)
+end note
+note left of re.glukhov.springcourse.FirstSecurityApp.config.SecurityConfig::authenticationManager(AuthenticationConfiguration)
+ ⚙️ AuthenticationManager с кастомный UserDetailsService
+end note
+note right of re.glukhov.springcourse.FirstSecurityApp.config.SecurityConfig::passwordEncoder()
+ 🛠️ PasswordEncoder — для учебного проекта оставим NoOp (пароли в открытом виде)
+end note
+
+interface re.glukhov.springcourse.FirstSecurityApp.repositories.PeopleRepository {
+~ Optional<Person> findByUsername(String)
+}
+
+class re.glukhov.springcourse.FirstSecurityApp.conntroller.AuthController {
+- PeronValidator peronValidator
+- RegistrationService registrationService
++ <<Create>> AuthController(PeronValidator,RegistrationService)
++ String loginPage()
++ String registrationPage(Person)
++ String performRegistration(Person,BindingResult)
+}
+note top of re.glukhov.springcourse.FirstSecurityApp.conntroller.AuthController
+возвращает представление где именно находиться форма логирования
+end note
+
+
+
+class re.glukhov.springcourse.FirstSecurityApp.util.PeronValidator {
+- PeopleService peopleService
++ <<Create>> PeronValidator(PeopleService)
++ boolean supports(Class<?>)
++ void validate(Object,Errors)
+}
+
+
+class re.glukhov.springcourse.FirstSecurityApp.security.PersonDetails {
+- Person person
++ <<Create>> PersonDetails(Person)
++ Collection<? extends GrantedAuthority> getAuthorities()
++ String getPassword()
++ String getUsername()
++ boolean isAccountNonExpired()
++ boolean isAccountNonLocked()
++ boolean isCredentialsNonExpired()
++ boolean isEnabled()
++ Person getPerson()
+}
+
+note left of re.glukhov.springcourse.FirstSecurityApp.security.PersonDetails::getAuthorities()
+получает роли из бд и возвращает права которые есть у пользователя
+end note
+note right of re.glukhov.springcourse.FirstSecurityApp.security.PersonDetails::getPassword()
+возвращает пароль сущности
+end note
+note left of re.glukhov.springcourse.FirstSecurityApp.security.PersonDetails::getUsername()
+возвращает имя сущности
+end note
+note right of re.glukhov.springcourse.FirstSecurityApp.security.PersonDetails::isAccountNonExpired()
+указывает что текущаий акаунт не просрочена
+end note
+note left of re.glukhov.springcourse.FirstSecurityApp.security.PersonDetails::isAccountNonLocked()
+указыват что текущий акаунт не заблокирован
+end note
+note right of re.glukhov.springcourse.FirstSecurityApp.security.PersonDetails::isCredentialsNonExpired()
+указывает что пароль от текущего акаунта не просрочен
+end note
+note left of re.glukhov.springcourse.FirstSecurityApp.security.PersonDetails::isEnabled()
+указывает что текущий акаунт включен(работает)
+end note
+note right of re.glukhov.springcourse.FirstSecurityApp.security.PersonDetails::getPerson()
+нужно что бы получать данные аутентифицированного пользователя
+end note
+
+class re.glukhov.springcourse.FirstSecurityApp.services.PeopleService {
+- PeopleRepository peopleRepository
++ <<Create>> PeopleService(PeopleRepository)
++ Optional<Person> findByUsername(String)
+}
+
+
+class re.glukhov.springcourse.FirstSecurityApp.services.PersonDetailsService {
+- PeopleRepository peopleRepository
++ <<Create>> PersonDetailsService(PeopleRepository)
++ UserDetails loadUserByUsername(String)
+}
+
+note left of re.glukhov.springcourse.FirstSecurityApp.services.PersonDetailsService::loadUserByUsername(String)
+указывает spring security как раз загружает пользователя по имени пользователя
+end note
+
+class re.glukhov.springcourse.FirstSecurityApp.moduls.Person {
+- int id
+- String username
+- int yearOfBirth
+- String password
++ <<Create>> Person()
++ <<Create>> Person(String,int,String)
++ int getId()
++ void setId(int)
++ String getUsername()
++ void setUsername(String)
++ int getYearOfBirth()
++ void setYearOfBirth(int)
++ String getPassword()
++ void setPassword(String)
++ String toString()
+}
+
+
+class re.glukhov.springcourse.FirstSecurityApp.conntroller.HelloController {
++ String sayHello()
++ String showUserInfo()
+}
+
+
+
+org.springframework.data.jpa.repository.JpaRepository <|-- re.glukhov.springcourse.FirstSecurityApp.repositories.PeopleRepository
+org.springframework.validation.Validator <|.. re.glukhov.springcourse.FirstSecurityApp.util.PeronValidator
+org.springframework.security.core.userdetails.UserDetails <|.. re.glukhov.springcourse.FirstSecurityApp.security.PersonDetails
+org.springframework.security.core.userdetails.UserDetailsService <|.. re.glukhov.springcourse.FirstSecurityApp.services.PersonDetailsService
+@enduml

@@ -1,0 +1,102 @@
+@startuml
+title GET /showUserInfo - успешный доступ с валидным JWT токеном
+
+skinparam ParticipantBackgroundColor #LightBlue
+skinparam ActorBackgroundColor #White
+skinparam ControlBackgroundColor #LightGreen
+skinparam DatabaseBackgroundColor #White
+
+actor "Browser / Client" as Client #White
+control "DispatcherServlet\n(Spring MVC)" as Dispatcher #LightGreen
+participant "JWTFilter\n(JWT validation)" as JWTFilter #LightBlue
+participant "JWTUtil\n(JWT processing)" as JWTUtil #LightBlue
+participant "PersonDetailsService\n(User loading)" as PersonDetailsService #LightBlue
+participant "PeopleRepository\n(Spring Data JPA)" as PeopleRepository #LightBlue
+control "JpaRepository\n(Spring Data)" as JpaRepository #LightGreen
+control "SecurityContextHolder\n(Spring Security)" as SecurityContext #LightGreen
+participant "HelloController\n(/showUserInfo)" as HelloController #LightBlue
+database "Database\n(PostgreSQL)" as Database #White
+
+== 1. Инициализация запроса с JWT токеном ==
+
+Client -> Dispatcher: GET /showUserInfo\nAuthorization: Bearer eyJhbGciOiJIUzI1NiIs...
+activate Dispatcher
+
+== 2. JWT Валидация и аутентификация ==
+
+Dispatcher -> JWTFilter: doFilterInternal(request, response)
+activate JWTFilter
+
+JWTFilter -> JWTFilter: Извлечение JWT из заголовка Authorization
+note right of JWTFilter: Проверка формата: Bearer <token>\nИзвлечение токена после "Bearer "
+
+JWTFilter -> JWTUtil: validateTokenAndRetrieveClaim("eyJhbGciOiJIUzI1NiIs...")
+activate JWTUtil
+note right of JWTUtil: Проверка подписи HMAC256, issuer, expiration\nИзвлечение username из claims
+JWTUtil --> JWTFilter: "valid_user" (username)
+deactivate JWTUtil
+
+JWTFilter -> PersonDetailsService: loadUserByUsername("valid_user")
+activate PersonDetailsService
+
+PersonDetailsService -> PeopleRepository: findByUsername("valid_user")
+activate PeopleRepository
+
+PeopleRepository -> JpaRepository: findByUsername("valid_user")
+activate JpaRepository
+
+JpaRepository -> Database: SQL SELECT\nWHERE username = 'valid_user'
+activate Database
+Database --> JpaRepository: User data with roles
+deactivate Database
+
+JpaRepository --> PeopleRepository: Optional<Person> (user found)
+deactivate JpaRepository
+
+PeopleRepository --> PersonDetailsService: Optional<Person> (user found)
+deactivate PeopleRepository
+
+PersonDetailsService -> PersonDetailsService: Создание PersonDetails\nс ролями пользователя
+PersonDetailsService --> JWTFilter: UserDetails (PersonDetails)
+deactivate PersonDetailsService
+
+JWTFilter -> JWTFilter: Создание UsernamePasswordAuthenticationToken
+note right of JWTFilter: Authentication с UserDetails, паролем и authorities
+
+JWTFilter -> SecurityContext: setAuthentication(authToken)
+activate SecurityContext
+note right of SecurityContext: Сохранение аутентификации в контексте безопасности\nдля использования в контроллере
+SecurityContext --> JWTFilter: OK
+deactivate SecurityContext
+
+JWTFilter --> Dispatcher: filterChain.doFilter(request, response)
+deactivate JWTFilter
+
+== 3. Обработка в контроллере ==
+
+Dispatcher -> HelloController: showUserInfo()
+activate HelloController
+
+HelloController -> SecurityContext: getContext().getAuthentication()
+activate SecurityContext
+SecurityContext --> HelloController: Authentication объект
+deactivate SecurityContext
+
+HelloController -> HelloController: Приведение к PersonDetails\nи извлечение username
+note right of HelloController: (PersonDetails) authentication.getPrincipal()
+
+HelloController --> Dispatcher: "valid_user" (username пользователя)
+deactivate HelloController
+
+== 4. Формирование ответа ==
+
+Dispatcher -> Client: HTTP 200 OK\n"valid_user"
+deactivate Dispatcher
+
+legend right
+  |<#LightBlue> **Мои классы** | Кастомная бизнес-логика и JWT обработка |
+  |<#LightGreen> **Spring компоненты** | Инфраструктура Spring Security |
+  | **Внешние системы** | Клиенты и базы данных |
+end legend
+
+@enduml

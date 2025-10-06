@@ -1,0 +1,37 @@
+<!--Страница человека /people/{id}-->
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+ <head>
+  <meta charset="UTF-8">
+  <title>Страница человека</title>
+ </head>
+ <body>
+
+  <form th:object="${person}">
+   <p th:text="*{getName() + ', ' + getYearOfBirth()}"></p>
+  </form>
+
+  <form th:if="${#lists.isEmpty(person.books)}">
+   <div>Человек пока не взял ни одной книги</div>
+  </form>
+
+  <form th:if="${not #lists.isEmpty(person.books)}">
+   <b>Книги:</b>
+   <div th:each="book : ${person.books}">
+    <a th:text="${book.title} + ', ' + ${book.author} + ', ' + ${book.yearOfWriting}"
+       th:style="${book.expired} ? 'color:red;' : ''"/>
+   </div>
+  </form>
+
+  <hr align="left" width="33%"/>
+
+  <form th:method="GET"
+        th:action="@{/people/{id}/edit(id = ${person.id})}">
+   <input type="submit" value="Редактировать"/>
+  </form>
+  <form th:method="DELETE"
+        th:action="@{/people/{id}(id = ${person.id})}">
+   <input type="submit" value="Удалить"/>
+  </form>
+ </body>
+</html>

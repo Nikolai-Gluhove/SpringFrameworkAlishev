@@ -1,0 +1,64 @@
+@startuml
+title GET /showUserInfo - доступ с невалидным JWT токеном (ошибка аутентификации)
+
+skinparam ParticipantBackgroundColor #LightBlue
+skinparam ActorBackgroundColor #White
+skinparam ControlBackgroundColor #LightGreen
+skinparam DatabaseBackgroundColor #White
+
+actor "Browser / Client" as Client #White
+control "DispatcherServlet\n(Spring MVC)" as Dispatcher #LightGreen
+participant "JWTFilter\n(JWT validation)" as JWTFilter #LightBlue
+participant "JWTUtil\n(JWT processing)" as JWTUtil #LightBlue
+control "JWTVerificationException\n(Auth0 JWT)" as JWTException #LightGreen
+
+== 1. Инициализация запроса с невалидным JWT токеном ==
+
+Client -> Dispatcher: GET /showUserInfo\nAuthorization: Bearer invalid_token_here
+activate Dispatcher
+
+== 2. JWT Валидация и обнаружение ошибки ==
+
+Dispatcher -> JWTFilter: doFilterInternal(request, response)
+activate JWTFilter
+
+JWTFilter -> JWTFilter: Извлечение JWT из заголовка Authorization
+note right of JWTFilter: Проверка формата: Bearer <token>\nИзвлечение токена после "Bearer "
+
+JWTFilter -> JWTUtil: validateTokenAndRetrieveClaim("invalid_token_here")
+activate JWTUtil
+note right of JWTUtil: Проверка подписи HMAC256 - НЕУДАЧА\nВозможные причины:\n- Неправильная подпись\n- Просроченный токен\n- Неверный issuer\n- Измененные claims
+
+JWTUtil -> JWTException: new JWTVerificationException()
+activate JWTException
+note right of JWTException: Auth0 библиотека выбрасывает исключение\nпри любой ошибке валидации JWT
+JWTException --> JWTUtil: JWTVerificationException
+deactivate JWTException
+
+JWTUtil --> JWTFilter: throw JWTVerificationException
+deactivate JWTUtil
+
+== 3. Обработка ошибки JWT валидации ==
+
+JWTFilter -> JWTFilter: catch JWTVerificationException
+note right of JWTFilter: Перехват исключения валидации токена\nПропускаем установку аутентификации в SecurityContext
+
+JWTFilter -> JWTFilter: response.sendError(400, "Invakid JWT Token")
+note right of JWTFilter: Отправка HTTP 400 Bad Request\nс сообщением об ошибке
+
+JWTFilter --> Dispatcher: Ответ с ошибкой (не продолжается filterChain)
+deactivate JWTFilter
+
+== 4. Формирование ответа с ошибкой ==
+
+Dispatcher -> Client: HTTP 400 Bad Request\n"Invakid JWT Token"
+deactivate Dispatcher
+
+
+legend right
+  |<#LightBlue> **Мои классы** | Кастомная бизнес-логика и JWT обработка |
+  |<#LightGreen> **Spring компоненты** | Инфраструктура Spring Security и исключения |
+  | **Внешние системы** | Клиенты |
+end legend
+
+@enduml

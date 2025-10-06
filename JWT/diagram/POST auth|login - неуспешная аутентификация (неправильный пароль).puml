@@ -1,0 +1,110 @@
+@startuml
+title POST /auth/login - неуспешная аутентификация (неправильный пароль)
+
+skinparam ParticipantBackgroundColor #LightBlue
+skinparam ActorBackgroundColor #White
+skinparam ControlBackgroundColor #LightGreen
+skinparam DatabaseBackgroundColor #White
+
+actor "Browser / Client" as Client #White
+control "DispatcherServlet\n(Spring MVC)" as Dispatcher #LightGreen
+participant "JWTFilter\n(security filter)" as JWTFilter #LightBlue
+participant "AuthController\n(/auth/login)" as AuthController #LightBlue
+control "AuthenticationManager\n(Spring Security)" as AuthManager #LightGreen
+control "DaoAuthenticationProvider\n(Spring Security)" as AuthProvider #LightGreen
+participant "PersonDetailsService\n(UserDetailsService)" as PersonDetailsService #LightBlue
+participant "PeopleRepository\n(Spring Data JPA)" as PeopleRepository #LightBlue
+control "JpaRepository\n(Spring Data)" as JpaRepository #LightGreen
+control "PasswordEncoder\n(BCryptPasswordEncoder)" as PasswordEncoder #LightGreen
+control "BadCredentialsException\n(Spring Security)" as BadCredentialsException #LightGreen
+database "Database\n(PostgreSQL)" as Database #White
+
+== 1. Инициализация запроса ==
+
+Client -> Dispatcher: POST /auth/login\nContent-Type: application/json\n{"username": "valid_user", "password": "wrong_password"}
+activate Dispatcher
+
+Dispatcher -> JWTFilter: doFilterInternal(request, response)
+activate JWTFilter
+note right of JWTFilter: Нет заголовка Authorization - пропускаем без JWT проверки
+JWTFilter --> Dispatcher: filterChain.doFilter(request, response)
+deactivate JWTFilter
+
+== 2. Обработка в контроллере ==
+
+Dispatcher -> AuthController: performLogin(authenticationDTO)
+activate AuthController
+
+AuthController -> AuthController: Создание UsernamePasswordAuthenticationToken\n("valid_user", "wrong_password")
+note right of AuthController: Подготовка данных для аутентификации
+
+== 3. Аутентификация через Spring Security ==
+
+AuthController -> AuthManager: authenticate(authenticationToken)
+activate AuthManager
+
+AuthManager -> AuthProvider: authenticate(authenticationToken)
+activate AuthProvider
+
+AuthProvider -> PersonDetailsService: loadUserByUsername("valid_user")
+activate PersonDetailsService
+
+PersonDetailsService -> PeopleRepository: findByUsername("valid_user")
+activate PeopleRepository
+
+PeopleRepository -> JpaRepository: findByUsername("valid_user")
+activate JpaRepository
+
+JpaRepository -> Database: SQL SELECT\nWHERE username = 'valid_user'
+activate Database
+Database --> JpaRepository: User data with encoded password
+deactivate Database
+
+JpaRepository --> PeopleRepository: Optional<Person> (user found)
+deactivate JpaRepository
+
+PeopleRepository --> PersonDetailsService: Optional<Person> (user found)
+deactivate PeopleRepository
+
+PersonDetailsService -> PersonDetailsService: Создание PersonDetails\nс ролями и зашифрованным паролем
+PersonDetailsService --> AuthProvider: UserDetails (PersonDetails)
+deactivate PersonDetailsService
+
+AuthProvider -> PasswordEncoder: matches("wrong_password", encodedPassword)
+activate PasswordEncoder
+note right of PasswordEncoder: Сравнение введенного пароля с хешем из БД\nПАРОЛЬ НЕ СОВПАДАЕТ!
+PasswordEncoder --> AuthProvider: false (пароль неверный)
+deactivate PasswordEncoder
+
+AuthProvider -> BadCredentialsException: new BadCredentialsException()
+activate BadCredentialsException
+note right of BadCredentialsException: Spring Security выбрасывает исключение\nпри неверных учетных данных
+BadCredentialsException --> AuthProvider: исключение
+deactivate BadCredentialsException
+
+AuthProvider --> AuthManager: throw BadCredentialsException
+deactivate AuthProvider
+
+AuthManager --> AuthController: throw BadCredentialsException
+deactivate AuthManager
+
+== 4. Обработка ошибки в контроллере ==
+
+AuthController -> AuthController: catch BadCredentialsException
+note right of AuthController: Перехватываем исключение Spring Security\nи возвращаем сообщение об ошибке
+
+AuthController --> Dispatcher: Map.of("message", "Incorrect credentials")
+deactivate AuthController
+
+== 5. Формирование ответа с ошибкой ==
+
+Dispatcher -> Client: HTTP 200 OK\n{"message": "Incorrect credentials"}
+deactivate Dispatcher
+
+legend right
+  |<#LightBlue> **Мои классы** | Кастомная бизнес-логика |
+  |<#LightGreen> **Spring компоненты** | Инфраструктура Spring Security |
+  | **Внешние системы** | Клиенты и базы данных |
+end legend
+
+@enduml

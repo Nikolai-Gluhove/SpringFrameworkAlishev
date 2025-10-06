@@ -1,0 +1,274 @@
+@startuml
+title Spring Security Application - Диаграмма классов архитектуры
+
+skinparam Class {
+  BackgroundColor<<MyClass>> LightBlue
+  BackgroundColor<<SpringClass>> LightGreen
+  BackgroundColor<<External>> White
+  BorderColor Black
+}
+
+package "Configuration" {
+  class SecurityConfig <<MyClass>> {
+    - PersonDetailsService personDetailsService
+    - JWTFilter jwtFilter
+    + SecurityFilterChain securityFilterChain()
+    + AuthenticationProvider authenticationProvider()
+    + AuthenticationManager authenticationManager()
+    + PasswordEncoder passwordEncoder()
+  }
+  note right of SecurityConfig
+    Конфигурирует SecurityFilterChain,
+    JWT фильтры, аутентификацию
+    и авторизацию
+  end note
+
+  class FirstSecurityAppApplication <<MyClass>> {
+    + main()
+    + ModelMapper modelMapper()
+  }
+}
+
+package "Controllers" {
+  class AuthController <<MyClass>> {
+    - PeronValidator peronValidator
+    - RegistrationService registrationService
+    - JWTUtil jwtUtil
+    - ModelMapper modelMapper
+    - AuthenticationManager authenticationManager
+    + performRegistration()
+    + performLogin()
+  }
+
+  class HelloController <<MyClass>> {
+    - AdminService adminService
+    + showUserInfo()
+    + adminPage()
+  }
+}
+
+package "Services" {
+  class RegistrationService <<MyClass>> {
+    - PeopleRepository peopleRepository
+    - PasswordEncoder passwordEncoder
+    + register()
+  }
+
+  class PeopleService <<MyClass>> {
+    - PeopleRepository peopleRepository
+    + findByUsername()
+  }
+
+  class PersonDetailsService <<MyClass>> {
+    - PeopleRepository peopleRepository
+    + loadUserByUsername()
+  }
+
+  class AdminService <<MyClass>> {
+    + doAdminStuff()
+  }
+}
+
+package "Repositories" {
+  interface PeopleRepository <<MyClass>> {
+    + findByUsername()
+  }
+}
+
+package "Security" {
+  class JWTFilter <<MyClass>> {
+    - JWTUtil jwtUtil
+    - PersonDetailsService personDetailsService
+    + doFilterInternal()
+  }
+
+  class JWTUtil <<MyClass>> {
+    - String secret
+    + generateToken()
+    + validateTokenAndRetrieveClaim()
+  }
+
+  class PersonDetails <<MyClass>> {
+    - Person person
+    + getAuthorities()
+    + getPassword()
+    + getUsername()
+  }
+}
+
+package "Models" {
+  class Person <<MyClass>> {
+    - int id
+    - String username
+    - int yearOfBirth
+    - String password
+    - String role
+  }
+
+  class PersonDTO <<MyClass>> {
+    - String username
+    - int yearOfBirth
+    - String password
+  }
+
+  class AuthenticationDTO <<MyClass>> {
+    - String username
+    - String password
+  }
+}
+
+package "Utils" {
+  class PeronValidator <<MyClass>> {
+    - PeopleService peopleService
+    + validate()
+  }
+}
+
+package "Spring Infrastructure" {
+  class DispatcherServlet <<SpringClass>> {
+    + service()
+  }
+
+  interface JpaRepository <<SpringClass>> {
+    + save()
+    + findById()
+    + findAll()
+  }
+
+  class AuthenticationManager <<SpringClass>> {
+    + authenticate()
+  }
+
+  class DaoAuthenticationProvider <<SpringClass>> {
+    + authenticate()
+  }
+
+  interface SecurityFilterChain <<SpringClass>> {
+    + matches()
+    + getFilters()
+  }
+
+  class BCryptPasswordEncoder <<SpringClass>> {
+    + encode()
+    + matches()
+  }
+
+  abstract class OncePerRequestFilter <<SpringClass>> {
+    + doFilter()
+  }
+
+  interface UserDetails <<SpringClass>> {
+    + getUsername()
+    + getPassword()
+    + getAuthorities()
+  }
+
+  interface UserDetailsService <<SpringClass>> {
+    + loadUserByUsername()
+  }
+}
+
+package "External APIs" {
+  class ModelMapper <<External>> {
+    + map()
+  }
+
+  class JWT <<External>> {
+    + create()
+    + require()
+  }
+}
+
+' Наследование и реализации
+PersonDetails ..|> UserDetails
+PersonDetailsService ..|> UserDetailsService
+JWTFilter --|> OncePerRequestFilter
+PeopleRepository ..|> JpaRepository
+PeronValidator ..|> Validator
+
+' Агрегация и композиция
+SecurityConfig o-- JWTFilter
+SecurityConfig o-- PersonDetailsService
+SecurityConfig *-- BCryptPasswordEncoder
+SecurityConfig *-- DaoAuthenticationProvider
+
+AuthController o-- PeronValidator
+AuthController o-- RegistrationService
+AuthController o-- JWTUtil
+AuthController o-- ModelMapper
+AuthController o-- AuthenticationManager
+
+HelloController o-- AdminService
+
+RegistrationService o-- PeopleRepository
+RegistrationService o-- BCryptPasswordEncoder
+
+PeopleService o-- PeopleRepository
+PersonDetailsService o-- PeopleRepository
+
+PeronValidator o-- PeopleService
+
+JWTFilter o-- JWTUtil
+JWTFilter o-- PersonDetailsService
+
+PersonDetails *-- Person
+
+' Зависимости
+AuthController ..> PersonDTO : uses
+AuthController ..> AuthenticationDTO : uses
+AuthController ..> Person : uses
+
+HelloController ..> PersonDetails : uses
+HelloController ..> Authentication : uses
+
+RegistrationService ..> Person : uses
+
+PeopleService ..> Person : uses
+
+PersonDetailsService ..> Person : uses
+PersonDetailsService ..> PersonDetails : creates
+
+PeronValidator ..> Person : uses
+
+JWTUtil ..> JWT : calls
+
+DispatcherServlet ..> SecurityFilterChain : uses
+SecurityFilterChain ..> JWTFilter : contains
+
+DaoAuthenticationProvider ..> PersonDetailsService : uses
+DaoAuthenticationProvider ..> BCryptPasswordEncoder : uses
+
+AuthenticationManager ..> DaoAuthenticationProvider : uses
+
+note top of JWTFilter
+  Проверяет JWT токен в каждом запросе,
+  устанавливает аутентификацию в SecurityContext
+end note
+
+note top of PersonDetailsService
+  Загружает пользователя из БД для Spring Security,
+  преобразует Person в PersonDetails
+end note
+
+note top of PeopleRepository
+  Spring Data JPA автоматически создает
+  реализацию на основе интерфейса
+end note
+
+note top of JWTUtil
+  Использует Auth0 JWT библиотеку
+  для генерации и валидации токенов
+end note
+
+note top of SecurityConfig
+  Создает SecurityFilterChain с JWT аутентификацией,
+  отключает CSRF, настраивает Stateless сессии
+end note
+
+legend left
+  |<#LightBlue> **Мои классы** | Пользовательская бизнес-логика |
+  |<#LightGreen> **Spring классы** | Инфраструктура Spring Framework |
+  | **Внешние API** | Сторонние библиотеки |
+end legend
+
+@enduml

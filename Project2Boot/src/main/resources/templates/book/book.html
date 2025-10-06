@@ -1,0 +1,55 @@
+<!--Страница изменения книги /book/{id}-->
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns="http://www.w3.org/1999/html">
+<head>
+    <meta charset="UTF-8">
+    <title>Страница книги</title>
+</head>
+<body>
+    <form  th:object="${book}">
+        <p th:text="*{title} + ', ' + *{author} + ', ' + *{yearOfWriting}"></p>
+    </form>
+
+    <form th:if="${book.owner == null}"
+          th:method="PATCH"
+          th:action="@{/books/holder/{id}(id=${book.id})}">
+        <div>Эта книга свободна. Кому назначить её?</div>
+        <label for="person">Выберите человека</label>
+        <select id="person"
+                th:object="${person}"
+                th:field="*{id}">
+            <option th:each="person : ${people}"
+                    th:value="${person.id}"
+                    th:text="${person.name}"></option>
+        </select>
+        <input type="submit" value="Назначить книгу">
+    </form>
+
+    <form   th:object="${book}"
+            th:if="${book.owner != null}"
+            th:method="PATCH"
+            th:action="@{/books/deleteHolder}">
+        <div th:text="'Книга сейчас у: ' + ${book.owner.name}">Книга занята</div>
+        <input type="hidden" name="bookId" th:field="*{id}">
+        <input type="submit" value="Освободить книгу">
+    </form>
+    <hr align="left" width="33%"/>
+
+
+
+
+
+
+    <form  th:object="${book}"
+           th:action="@{/books/{id}/edit(id = *{id})}"
+           th:method="GET">
+        <input type="submit" value="Редактировать">
+    </form>
+
+    <form  th:object="${book}"
+           th:method="DELETE"
+           th:action="@{/books/{id}(id = *{id})}">
+        <input type="submit" value="Удалить">
+    </form>
+</body>
+</html>

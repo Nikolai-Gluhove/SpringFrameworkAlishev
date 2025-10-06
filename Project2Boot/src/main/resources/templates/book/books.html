@@ -1,0 +1,22 @@
+<!--Страница со всеми книгами /books-->
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Список всех книг</title>
+</head>
+<body>
+
+    <div th:each="book : ${booksList}">
+        <a th:text="${book.title +', '+ book.author +', '+ book.yearOfWriting}"
+           th:href="@{/books/{id}(id = ${book.id})}">BOOK</a>
+    </div>
+
+    <br/>
+    <hr align="left" width="33%"/>
+    <form th:method="GET"
+          th:action="@{books/new}">
+        <input type="submit" value="Добавить книгу">
+    </form>
+</body>
+</html>

@@ -1,0 +1,92 @@
+@startuml
+title POST /auth/registration - обработка ошибки валидации (пользователь уже существует)
+
+skinparam ParticipantBackgroundColor #LightBlue
+skinparam ActorBackgroundColor #White
+skinparam ControlBackgroundColor #LightGreen
+skinparam DatabaseBackgroundColor #White
+
+actor "Browser / Client" as Client #White
+control "DispatcherServlet\n(Spring MVC)" as Dispatcher #LightGreen
+participant "JWTFilter\n(security filter)" as JWTFilter #LightBlue
+participant "AuthController\n(/auth/registration)" as AuthController #LightBlue
+participant "ModelMapper\n(DTO → Entity)" as ModelMapper #Orange
+participant "PersonValidator\n(custom validation)" as PersonValidator #LightBlue
+participant "PeopleService\n(business logic)" as PeopleService #LightBlue
+participant "PeopleRepository\n(Spring Data JPA)" as PeopleRepository #LightBlue
+control "JpaRepository\n(Spring Data)" as JpaRepository #LightGreen
+database "Database\n(PostgreSQL)" as Database #White
+
+== 1. Инициализация запроса ==
+
+Client -> Dispatcher: POST /auth/registration\nContent-Type: application/json\n{"username": "existing_user", "password": "123", "yearOfBirth": 1990}
+activate Dispatcher
+
+Dispatcher -> JWTFilter: doFilterInternal(request, response)
+activate JWTFilter
+note right of JWTFilter: Публичный эндпоинт - пропускаем без JWT проверки
+JWTFilter --> Dispatcher: filterChain.doFilter(request, response)
+deactivate JWTFilter
+
+== 2. Обработка в контроллере ==
+
+Dispatcher -> AuthController: performRegistration(personDTO, bindingResult)
+activate AuthController
+
+AuthController -> ModelMapper: map(personDTO → Person)
+activate ModelMapper
+ModelMapper --> AuthController: Person entity\n(username: "existing_user")
+deactivate ModelMapper
+
+== 3. Валидация данных ==
+
+AuthController -> PersonValidator: validate(person, bindingResult)
+activate PersonValidator
+
+PersonValidator -> PeopleService: findByUsername("existing_user")
+activate PeopleService
+
+PeopleService -> PeopleRepository: findByUsername("existing_user")
+activate PeopleRepository
+
+PeopleRepository -> JpaRepository: findByUsername("existing_user")
+activate JpaRepository
+
+JpaRepository -> Database: SQL SELECT\nWHERE username = 'existing_user'
+activate Database
+Database --> JpaRepository: User exists in DB
+deactivate Database
+
+JpaRepository --> PeopleRepository: Optional<Person> (non-empty)
+deactivate JpaRepository
+
+PeopleRepository --> PeopleService: Optional<Person> (non-empty)
+deactivate PeopleRepository
+
+PeopleService --> PersonValidator: Optional<Person> (non-empty)
+deactivate PeopleService
+
+PersonValidator -> PersonValidator: errors.rejectValue("username", "", "Человек с таким именем пользователя уже существует")
+note right of PersonValidator: Пользователь найден - добавляем ошибку валидации
+PersonValidator --> AuthController: bindingResult.hasErrors() = true
+deactivate PersonValidator
+
+== 4. Формирование ответа с ошибкой ==
+
+AuthController -> AuthController: bindingResult.hasErrors() проверка
+note right of AuthController: Обнаружены ошибки валидации - пропускаем регистрацию
+
+AuthController --> Dispatcher: Map.of("message", "Ошибка!")
+deactivate AuthController
+
+Dispatcher -> Client: HTTP 200 OK\n{"message": "Ошибка!"}
+deactivate Dispatcher
+
+legend right
+  |<#LightBlue> **Мои классы** | Кастомная бизнес-логика |
+  |<#LightGreen> **Spring компоненты** | Инфраструктура Spring |
+  |<#Orange> **Сторонние библиотеки** | Внешние зависимости |
+  | **Внешние системы** | Клиенты и базы данных |
+end legend
+
+@enduml
